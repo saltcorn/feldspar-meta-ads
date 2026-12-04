@@ -1,5 +1,5 @@
-// **Meta ads** — the module `@feldspar/meta-ads`: Facebook and Instagram ads run by an agency for
-// its clients, from the marketing instance. It uses only Feldspar's public module API and imports
+// **Meta ads** — the module `@saltcorn/feldspar-meta-ads`: Facebook and Instagram ads run by an agency
+// for its clients, from the marketing instance. It uses only Feldspar's public module API and imports
 // nothing but its own files.
 //
 // The parts:

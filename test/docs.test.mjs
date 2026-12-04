@@ -33,7 +33,7 @@ test("the README names every table, service, setting, action, rule and agent too
     assert.deepEqual(missing(tools, readme), [], `${Skill.skill_name}'s tools`);
   }
   assert.ok(readme.includes(`\`${API_VERSION}\``), "the pinned version");
-  assert.ok(readme.includes("meta-ads:previews"), "the csp suggestion");
+  assert.ok(readme.includes(`${manifest.name}:previews`), "the csp suggestion");
 });
 
 /** GitHub's anchor for a heading. */

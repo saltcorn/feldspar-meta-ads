@@ -1,4 +1,4 @@
-// **The Meta ads screen** (TODO-meta-ads MA11.1): what the admin mounts at `#/m/meta-ads/agency`.
+// **The Meta ads screen** (TODO-meta-ads MA11.1): what the admin mounts at `#/m/feldspar-meta-ads/agency`.
 //
 // `screen` is the whole of it, a function with nothing from outside it, so that `screens.js` can
 // serve its text as an ES module (`const made = (screen)(); export const mount = made.mount`): no

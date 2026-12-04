@@ -4,6 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
 import { setup } from "./launch-fixture.mjs";
 
 const require = createRequire(import.meta.url);
@@ -220,7 +221,8 @@ test("the portal is written into a React application and built, keeping a file t
   const s = await screen(t);
   const status = (await s.call("get", "/portal")).body;
   assert.deepEqual(status.apps.map((a) => a.id), ["a1"], "React applications only");
-  assert.equal(status.csp, "meta-ads:previews");
+  // What an application stores to switch the suggestion on is `<package name>:<name>`.
+  assert.equal(status.csp, `${JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).name}:previews`);
   assert.ok(status.tables.includes("ma_launch_reviews"));
   const notReact = await s.call("post", "/portal", { body: { app: "a2" } });
   assert.match(notReact.body.error, /not a React application/);

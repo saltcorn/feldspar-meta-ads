@@ -26,8 +26,9 @@ const crypto = require("node:crypto");
 /** The tables the portal reads, which its application must be given; it creates in the last. */
 const PORTAL_TABLES = ["ma_clients", "ma_client_users", "ma_periods", "ma_ads", "ma_creatives", "ma_launches", "ma_launch_ads", "ma_landing_pages", "ma_launch_reviews"];
 
-/** The content-security suggestion the portal's previews need (`index.js`'s `csp`). */
-const CSP_KEY = "meta-ads:previews";
+/** The content-security suggestion the portal's previews need (`index.js`'s `csp`): an application
+ * stores it as `<package name>:<name>`, so it changes with the package's name (a test checks). */
+const CSP_KEY = "@saltcorn/feldspar-meta-ads:previews";
 
 /** Where the fingerprints of what the module wrote are kept, in the project. */
 const WRITTEN = "src/portal/written-by-meta-ads.json";

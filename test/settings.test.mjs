@@ -14,7 +14,7 @@ const json = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), "
 test("the manifest names the package, and asks only for Meta's hosts and to build the client portal", () => {
   const manifest = json("../feldspar-module.json");
   assert.equal(manifest.name, json("../package.json").name);
-  assert.equal(manifest.name, "@feldspar/meta-ads");
+  assert.equal(manifest.name, "@saltcorn/feldspar-meta-ads");
   // The Graph API and its film uploads; the frames ad previews are drawn in (www.facebook.com);
   // and Meta's CDN, whose hosts differ by edge server (scontent.xx.fbcdn.net,
   // video.fcph1-1.fna.fbcdn.net), so it is named by a subdomain wildcard, which Deno allows.

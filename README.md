@@ -1,4 +1,4 @@
-# Meta ads (`@feldspar/meta-ads`)
+# Meta ads (`@saltcorn/feldspar-meta-ads`)
 
 A Feldspar module for an agency that runs Facebook and Instagram ads for its clients. It goes on the
 agency's **marketing instance**, next to the Marketing module (`@feldspar/marketing`), which asks the
@@ -52,11 +52,12 @@ file stores, `reads`, actions, agent skills, an admin screen, routes, `csp` sugg
 ## Installing
 
 1. Install **Marketing** first (Settings → Modules), and make its links to your properties.
-2. Install **Meta ads**: type *JavaScript — npm package*, package name `@feldspar/meta-ads`. It asks
-   to reach Meta's hosts and nothing else: `graph.facebook.com` (the Graph API),
-   `graph-video.facebook.com` (film uploads), `www.facebook.com` (the frames Meta draws ad previews
-   in) and `*.fbcdn.net` (Meta's CDN, where pictures and films are downloaded from; its host names
-   differ from one edge server to the next, so they are named by a wildcard).
+2. Install **Meta ads**: type *JavaScript — npm package*, package name
+   `@saltcorn/feldspar-meta-ads`. It asks to reach Meta's hosts and nothing else:
+   `graph.facebook.com` (the Graph API), `graph-video.facebook.com` (film uploads),
+   `www.facebook.com` (the frames Meta draws ad previews in) and `*.fbcdn.net` (Meta's CDN, where
+   pictures and films are downloaded from; its host names differ from one edge server to the next,
+   so they are named by a wildcard).
 3. Open its settings and **save them once**, even if you change nothing. The module may read only
    the tables its saved settings name, so until they are saved it reads none, and its card lists
    nothing under **Reads**. After saving, the card lists `mk_results`, `mk_briefs` and
@@ -161,7 +162,7 @@ Meta is called.
 
 ## The agency's screen
 
-The module's card opens **Meta ads** (`#/m/meta-ads/agency` in the admin), a screen of six tabs.
+The module's card opens **Meta ads** (`#/m/feldspar-meta-ads/agency` in the admin), a screen of six tabs.
 It is a script the admin imports (`screen.js`, served by the route `/screen.js`), and every change
 it makes goes through the module's routes (`screens.js`) as the signed-in admin: only an admin is
 answered. Nothing on it calls Meta itself: what follows is the services' work, as for a change made
@@ -767,18 +768,19 @@ approve any launch.
 
 **The portal.** Make a React application for it (the instance's own, so its sign-in is the clients'
 people's), and give it the tables `ma_clients`, `ma_client_users`, `ma_periods`, `ma_ads`,
-`ma_creatives`, `ma_launches`, `ma_launch_ads`, `ma_landing_pages` and `ma_launch_reviews`. Switch on
-its content-security source **`meta-ads:previews`** (the module's `csp` suggestion: frames of
-`https://www.facebook.com`, pictures from `https://*.fbcdn.net`), which Meta's previews need. Then
-*Write the portal and build it* on the screen's last tab (the module's `apps: build` permission,
-granted on install). It writes `src/routes.tsx` (in place of the scaffold's) and `src/portal/`:
-results by week and month, Visits' count beside Meta's; the running ads with their text and a link
-to Meta's preview; the launches, with their ads, Meta's previews, comments, and *Approve* for a
-person who may; and the landing pages (`portal-project.js`). The pages read rows through the
-scaffold's generated hooks, as the signed-in person, so what they show is what the rules grant. The
-project is yours from then on, and the application's builder agent can change it. Writing again
-does not overwrite a file you changed (it is named, and kept) unless you tick *Write over files I
-changed*.
+`ma_creatives`, `ma_launches`, `ma_launch_ads`, `ma_landing_pages` and `ma_launch_reviews`. Switch
+on its content-security source **`@saltcorn/feldspar-meta-ads:previews`** (the module's `csp`
+suggestion: frames of `https://www.facebook.com`, pictures from `https://*.fbcdn.net`), which Meta's
+previews need. Then *Write the portal and build it* on the screen's last tab (the module's
+`apps: build` permission, granted on install). It writes `src/routes.tsx` (in place of the
+scaffold's) and `src/portal/`: results by week and month, Visits' count beside Meta's; the running
+ads with their text and a link to Meta's preview; the launches, with their ads, Meta's previews,
+comments, and *Approve* for a person who may; and the landing pages (`portal-project.js`). The pages
+read rows through the scaffold's generated hooks, as the signed-in person, so what they show is what
+the rules grant. The project is yours from then on, and the application's builder agent can change
+it. Writing again does not overwrite a file you changed (it is named, and kept) unless you tick
+*Write over files I changed*.
+
 
 ## Rate limits
 

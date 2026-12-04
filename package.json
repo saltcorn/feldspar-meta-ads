@@ -1,5 +1,5 @@
 {
-  "name": "@feldspar/meta-ads",
+  "name": "@saltcorn/feldspar-meta-ads",
   "version": "0.1.0",
   "description": "Meta ads: runs Facebook and Instagram ads for an agency's clients, from drafts a person approves to results next to spend.",
   "main": "index.js",
