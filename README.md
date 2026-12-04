@@ -52,10 +52,11 @@ file stores, `reads`, actions, agent skills, an admin screen, routes, `csp` sugg
 ## Installing
 
 1. Install **Marketing** first (Settings → Modules), and make its links to your properties.
-2. Install **Meta ads**. It asks to reach Meta's hosts and nothing else: `graph.facebook.com` (the
-   Graph API), `graph-video.facebook.com` (film uploads), `www.facebook.com` (the frames Meta draws
-   ad previews in) and `*.fbcdn.net` (Meta's CDN, where pictures and films are downloaded from; its
-   host names differ from one edge server to the next, so they are named by a wildcard).
+2. Install **Meta ads**: type *JavaScript — npm package*, package name `@feldspar/meta-ads`. It asks
+   to reach Meta's hosts and nothing else: `graph.facebook.com` (the Graph API),
+   `graph-video.facebook.com` (film uploads), `www.facebook.com` (the frames Meta draws ad previews
+   in) and `*.fbcdn.net` (Meta's CDN, where pictures and films are downloaded from; its host names
+   differ from one edge server to the next, so they are named by a wildcard).
 3. Open its settings and **save them once**, even if you change nothing. The module may read only
    the tables its saved settings name, so until they are saved it reads none, and its card lists
    nothing under **Reads**. After saving, the card lists `mk_results`, `mk_briefs` and
@@ -869,7 +870,6 @@ parts do with Meta goes through it.
 ## Development
 
 ```
-cd plugins/meta-ads
 npm test          # node --test test/*.test.mjs
 ```
 

@@ -4,7 +4,27 @@
   "description": "Meta ads: runs Facebook and Instagram ads for an agency's clients, from drafts a person approves to results next to spend.",
   "main": "index.js",
   "license": "MIT",
-  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/saltcorn/feldspar-meta-ads.git"
+  },
+  "homepage": "https://github.com/saltcorn/feldspar-meta-ads#readme",
+  "bugs": "https://github.com/saltcorn/feldspar-meta-ads/issues",
+  "keywords": [
+    "feldspar",
+    "saltcorn",
+    "meta",
+    "facebook",
+    "instagram",
+    "ads"
+  ],
+  "files": [
+    "*.js",
+    "feldspar-module.json",
+    "README.md",
+    "TUTORIAL.md",
+    "LICENSE"
+  ],
   "scripts": {
     "test": "node --test test/*.test.mjs"
   }

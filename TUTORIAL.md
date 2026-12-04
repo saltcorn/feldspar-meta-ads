@@ -62,7 +62,7 @@ On `ads.northlight.example`, Settings → Modules:
 1. Install **Marketing**. On its card, allow the host `admin.fjordbakery.example`. Add a row to
    `mk_properties`: name `Fjord Bakery`, address `https://admin.fjordbakery.example`, and the link
    token. Within a minute, `contacted_at` is filled and `problem` is empty.
-2. Install **Meta ads**. It asks to reach Meta's hosts only.
+2. Install **Meta ads** as an npm package, `@feldspar/meta-ads`. It asks to reach Meta's hosts only.
 3. Open Meta ads' settings. Put in your Meta app's id and secret (step 3 makes the app; you can come
    back), and **save**, even if you change nothing else: until the settings are saved the module
    reads none of Marketing's tables. The card then lists `mk_results`, `mk_briefs` and `mk_properties`

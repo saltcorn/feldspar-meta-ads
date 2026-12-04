@@ -1,6 +1,6 @@
-// **Meta ads** — the module `@feldspar/meta-ads` (TODO-meta-ads.md): Facebook and Instagram ads
-// run by an agency for its clients, from the marketing instance. Developed here, and moved to its
-// own repository before anything is merged (MA13), so nothing in it imports from this repository.
+// **Meta ads** — the module `@feldspar/meta-ads`: Facebook and Instagram ads run by an agency for
+// its clients, from the marketing instance. It uses only Feldspar's public module API and imports
+// nothing but its own files.
 //
 // The parts:
 // - `settings.js`: the module's settings — the Graph API's address and version, the agency's Meta
