@@ -302,12 +302,14 @@ function screen() {
         h("h2", { class: "h5" }, "Connections"),
         h("p", { class: "small text-muted" }, "Add a connection, with its token, in Data → Tables → ma_connections: the token is kept secret, and never shown here."),
         table(
-          ["Connection", "Kind", "Token ends", "Checked", "Problem", ""],
+          ["Connection", "Client", "Kind", "Token ends", "Checked", "Problem", ""],
           s.connections.map((c) =>
             h(
               "tr",
               {},
               h("td", {}, c.name ?? ""),
+              // A client's own connection, made from the portal; empty for the agency's.
+              h("td", { class: "small" }, c.client ? `${s.clients.find((x) => x.id === c.client)?.name ?? c.client}${c.login ? ` (${c.login}${c.connected_by_email ? `, by ${c.connected_by_email}` : ""})` : ""}` : ""),
               h("td", {}, c.kind ?? ""),
               h("td", {}, when(c.expires_at)),
               h("td", {}, when(c.checked_at)),
@@ -359,17 +361,18 @@ function screen() {
             h(
               "p",
               { class: "small text-muted" },
-              "Each reads this client's results, ads, launches and alerts in the portal, and nothing of another client's. With May approve, they approve its launches there, when the client approves in the portal.",
+              "Each reads this client's results, ads, launches and alerts in the portal, and nothing of another client's. With May approve, they approve its launches there, when the client approves in the portal. With May connect, they connect the client's own Meta business there (Connect with Meta), and what it reaches becomes this client's.",
             ),
             people.length
               ? table(
-                  ["Email", "May approve", ""],
+                  ["Email", "May approve", "May connect", ""],
                   people.map((p) =>
                     h(
                       "tr",
                       {},
                       h("td", {}, p.email ?? `user ${p.member}`),
                       h("td", {}, h("input", { type: "checkbox", class: "form-check-input", checked: p.may_approve === true, onchange: async (e) => (await post(`/people/${p.id}`, { may_approve: e.target.checked }), again()) })),
+                      h("td", {}, h("input", { type: "checkbox", class: "form-check-input", checked: p.may_connect === true, onchange: async (e) => (await post(`/people/${p.id}`, { may_connect: e.target.checked }), again()) })),
                       h("td", {}, action("Remove", async () => (await post(`/people/${p.id}`, { remove: true }), again()))),
                     ),
                   ),
@@ -379,6 +382,7 @@ function screen() {
               [
                 { name: "email", label: "Add a person by their email", help: "A user of this instance, with a role below admin" },
                 { name: "may_approve", label: "May approve", type: "check" },
+                { name: "may_connect", label: "May connect", type: "check" },
               ],
               {},
               async (v) => (await post(`/clients/${id}/people`, v), again()),
@@ -832,6 +836,13 @@ function screen() {
           "ol",
           {},
           h("li", {}, "In its settings, give it these tables, readable through its API: ", p.tables.join(", "), ", and ma_launch_reviews to create as well."),
+          h(
+            "li",
+            {},
+            "For Connect with Meta: make a trigger for each of the actions ",
+            p.triggers.join(", "),
+            " (event None, minimum role your clients' people have, named like the action), and give them to the application as well. Set the Facebook Login for Business configuration in the module's settings.",
+          ),
           h("li", {}, "Switch on its content-security source ", h("code", {}, p.csp), ", so Meta's previews of an ad can show."),
           h("li", {}, "Write the portal into it here, and build it. Its project is yours from then on, and its builder agent can change it."),
           h("li", {}, "Add each client's people on their client's page: they sign in to the portal and see only their client's rows."),

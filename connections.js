@@ -9,7 +9,9 @@
 //    long-lived one again in its last ten days. A system user token needs neither;
 // 3. **lists what it reaches** (discovery): the ad accounts, Facebook pages, Instagram accounts and
 //    datasets of the token's user and of the businesses it is in (owned and client assets), as
-//    rows of `ma_accounts` and `ma_assets`. New rows have no client: an admin gives each one;
+//    rows of `ma_accounts` and `ma_assets`. New rows have no client: an admin gives each one. A
+//    connection a client's person made from the portal (`connect.js`) has the client, and gives
+//    what it finds to that client, never taking one from another client;
 // 4. writes each **problem** to the row it concerns, and raises it as an alert (`alerts.js`): a token
 //    that is invalid, lacks a permission or is about to end; an account that is disabled or whose
 //    payment is failing; an account or asset the connection no longer reaches. An alert ends by
@@ -21,6 +23,7 @@
 "use strict";
 
 const graph = require("./graph.js");
+const connect = require("./connect.js");
 const { settingsOf } = require("./settings.js");
 const alerts = require("./alerts.js");
 
@@ -294,12 +297,50 @@ const accountColumns = (a) => ({
 /**
  * Write what discovery found: new rows without a client, known ones brought up to date (their
  * client never touched), and those the connection reached before and no longer does marked so,
- * with an alert. A row another connection still reaches keeps that connection.
+ * with an alert. A row another connection still reaches keeps that connection, unless that one is
+ * disabled or has no token.
+ *
+ * A client's own connection (`conn.client`, made from the portal) gives its client what it finds
+ * that has none, new or known, because the client's person chose them in Meta's dialog. One that
+ * already belongs to another client is left as it is, and raised for the agency (`asset_conflict`).
+ * The client's connection is then the one its rows are read and changed through, in place of the
+ * agency's, for as long as it is enabled.
  */
 async function applyDiscovery(db, conn, found, now = Date.now()) {
   const seen_at = iso(now);
-  const counts = { accounts: 0, assets: 0, new: 0, gone: 0 };
-  const owns = (row) => row.connection === conn.id || row.connection === null || row.reachable === false;
+  const counts = { accounts: 0, assets: 0, new: 0, gone: 0, conflicts: 0 };
+  const mine = conn.client ?? null;
+  // The connections that can still be used: a row whose connection is disabled or has no token is
+  // taken by one that reaches it, and a client's own connection takes its client's rows from the
+  // agency's.
+  const usable = new Map();
+  for (const c of await db.ma_connections.where({ enabled: true }).limit(ROWS).rows()) if (c.token) usable.set(c.id, c);
+  const owns = (row) =>
+    row.connection === conn.id ||
+    row.connection === null ||
+    row.reachable === false ||
+    !usable.has(row.connection) ||
+    (mine !== null && (row.client === null || row.client === mine) && (usable.get(row.connection).client ?? null) === null);
+  const elsewhere = (row) => mine !== null && row.client !== null && row.client !== undefined && row.client !== mine;
+  // The client a row gets: its own, or the connection's when it has none.
+  const clientOf = (row) => (row && row.client !== null && row.client !== undefined ? row.client : mine);
+  const conflict = async (row, object, label) => {
+    counts.conflicts += 1;
+    const theirs = await db.ma_clients.where({ id: row.client }).first();
+    const ours = await db.ma_clients.where({ id: mine }).first();
+    // For the agency only (no client): it names both clients.
+    await alerts.raise(
+      db,
+      {
+        kind: "asset_conflict",
+        object: `${object}@${conn.id}`,
+        message: `${label} belongs to ${theirs ? theirs.name : `client ${row.client}`}, and ${ours ? ours.name : `client ${mine}`}'s connection ${conn.name} reaches it too: it stays with ${theirs ? theirs.name : "its client"}`,
+        client: null,
+        connection: conn.id,
+      },
+      now,
+    );
+  };
 
   for (const [id, a] of found.accounts) {
     const columns = accountColumns(a);
@@ -307,13 +348,20 @@ async function applyDiscovery(db, conn, found, now = Date.now()) {
     const row = await db.ma_accounts.where({ meta_id: id }).first();
     counts.accounts += 1;
     let saved;
+    if (row && elsewhere(row)) {
+      await conflict(row, `act_${id}`, `Ad account ${columns.name || id}`);
+      continue;
+    }
+    await alerts.resolve(db, "asset_conflict", `act_${id}@${conn.id}`, now);
     if (!row) {
-      saved = await db.ma_accounts.insert({ meta_id: id, ...columns, connection: conn.id, reachable: true, problem, seen_at });
+      saved = await db.ma_accounts.insert({ meta_id: id, ...columns, client: mine, connection: conn.id, reachable: true, problem, seen_at });
       counts.new += 1;
     } else if (owns(row)) {
-      await db.ma_accounts.where({ id: row.id }).update({ ...columns, connection: conn.id, reachable: true, problem, seen_at });
-      saved = { ...row, ...columns };
+      await db.ma_accounts.where({ id: row.id }).update({ ...columns, client: clientOf(row), connection: conn.id, reachable: true, problem, seen_at });
+      saved = { ...row, ...columns, client: clientOf(row) };
     } else {
+      // Another connection reaches it and keeps it; the client's own connection still gives it its client.
+      if (mine !== null && clientOf(row) !== row.client) await db.ma_accounts.where({ id: row.id }).update({ client: mine });
       continue;
     }
     await alerts.keep(db, problem, { kind: "account_status", object: `act_${id}`, client: saved.client, account: saved.id, connection: conn.id }, now);
@@ -325,12 +373,19 @@ async function applyDiscovery(db, conn, found, now = Date.now()) {
     const columns = { name: a.name ?? null, reads_posts: kind === "page" ? !!a.reads_posts : null, page_id: a.page_id ?? null, business_id: a.business_id ?? null, business_name: a.business_name ?? null };
     const row = await db.ma_assets.where({ kind, meta_id }).first();
     counts.assets += 1;
+    if (row && elsewhere(row)) {
+      await conflict(row, `${kind}:${meta_id}`, `The ${kind} ${columns.name || meta_id}`);
+      continue;
+    }
+    await alerts.resolve(db, "asset_conflict", `${kind}:${meta_id}@${conn.id}`, now);
     if (!row) {
-      await db.ma_assets.insert({ kind, meta_id, ...columns, connection: conn.id, reachable: true, problem: null, seen_at });
+      await db.ma_assets.insert({ kind, meta_id, ...columns, client: mine, connection: conn.id, reachable: true, problem: null, seen_at });
       counts.new += 1;
     } else if (owns(row)) {
-      await db.ma_assets.where({ id: row.id }).update({ ...columns, connection: conn.id, reachable: true, problem: null, seen_at });
+      await db.ma_assets.where({ id: row.id }).update({ ...columns, client: clientOf(row), connection: conn.id, reachable: true, problem: null, seen_at });
       await alerts.resolve(db, "unreachable", `${kind}:${meta_id}`, now);
+    } else if (mine !== null && clientOf(row) !== row.client) {
+      await db.ma_assets.where({ id: row.id }).update({ client: mine });
     }
   }
 
@@ -429,6 +484,8 @@ async function checkConnection(db, conn, settings, now = Date.now(), extra = {})
 /** The connections due a check now. `seen` remembers what the service knows of each. */
 async function sweep(db, context, now = Date.now()) {
   const settings = settingsOf(context.configuration);
+  const abandoned = await connect.forgetAbandoned(db, now);
+  if (abandoned) context.log(`meta-ads: removed ${abandoned} connection(s) whose person did not come back from Meta`);
   for (const conn of await db.ma_connections.where({ enabled: true }).limit(ROWS).rows()) {
     // A connection first seen now (the service has just started) is due only by its row: a token
     // changed while the service was stopped is checked at the next daily check.

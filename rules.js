@@ -84,6 +84,8 @@ const KINDS = {
   token_scopes: { about: "A token that lacks a permission. Raised by the health service.", thresholds: {}, elsewhere: true },
   lists_refused: { about: "A list Meta would not give a connection (a missing permission, a business that removed access). Raised by the health service.", thresholds: {}, elsewhere: true },
   unreachable: { about: "An ad account, page or dataset no connection reaches any more. Raised by the health service.", thresholds: {}, elsewhere: true },
+  asset_conflict: { about: "A client's own connection reaches an ad account or page that belongs to another client: it is left with that client. Raised by the health service.", thresholds: {}, elsewhere: true },
+  disconnected: { about: "A client's person disconnected their Meta business in the portal. Raised by the action meta_ads_disconnect.", thresholds: {}, elsewhere: true },
   launch_failed: { about: "A launch that was not published or turned on. Raised by the launches service.", thresholds: {}, elsewhere: true },
   media_failed: { about: "A film Meta could not process. Raised by the media service.", thresholds: {}, elsewhere: true },
 };

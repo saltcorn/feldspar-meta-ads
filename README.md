@@ -18,7 +18,7 @@ launch from a brief to its results. This README is the reference.
 
 1. [What it needs](#what-it-needs) and [Installing](#installing)
 2. [Settings](#settings)
-3. [Setting up Meta](#setting-up-meta): the business, partner access, the app, the system user, Advanced Access
+3. [Setting up Meta](#setting-up-meta): the business, partner access, the app, the system user, Advanced Access, and [clients who connect their own business](#clients-who-connect-their-own-business)
 4. [How the work goes](#how-the-work-goes)
 5. [The agency's screen](#the-agencys-screen)
 6. [Clients and connections](#clients-and-connections)
@@ -70,6 +70,7 @@ file stores, `reads`, actions, agent skills, an admin screen, routes, `csp` sugg
 |---|---|---|
 | Meta app id | — | the agency's own Meta app (developers.facebook.com), with business verification done |
 | Meta app secret | — | kept secret: never shown again, never logged. Signs every call |
+| Facebook Login for Business configuration | — | the configuration id of the app's Facebook Login for Business, so a client's people connect their own business from the portal ([below](#clients-who-connect-their-own-business)); empty: they cannot |
 | Sign calls with appsecret_proof | on | leave it on, and turn on *Require App Secret* in the app's advanced settings |
 | Graph API version | `v27.0` | the version every call uses; change it only when this README says a newer one is supported |
 | History to read for a new ad account (months) | `37` | how far back an account's results are read once, when it is given a client; 37 is as far back as Meta keeps them, and 0 reads only the last four weeks |
@@ -123,6 +124,34 @@ The module works through the agency's own Meta business and app. Once, before th
   two weeks) before either ends.
 
 A page token or an app token is refused.
+
+### Clients who connect their own business
+
+Instead of adding the agency's business as a partner (step 2), a client's person can connect **their
+own** business from the client portal: *Connect with Meta*, pick the business and the ad accounts,
+pages and datasets in Meta's dialog, and come back connected. Meta makes a *business integration
+system user* in the client's business and gives the agency's app its token. The token belongs to the
+client's business, does not end, and the client sees it and can remove it in their own Business
+settings. Nobody pastes a token, the client needs no role on the agency's app, and the agency's
+business holds no access to the client's assets.
+
+Once, in the agency's app:
+
+1. Add the **Facebook Login for Business** product and make a **configuration** with the token type
+   *System-user access token*, the assets the client may choose (ad accounts, pages, datasets) and the
+   five permissions of step 4. Put its id in the setting *Facebook Login for Business configuration*.
+2. Add this instance's OAuth callback, **`https://<admin host>/_feldspar/oauth/callback`** (Settings →
+   Authentication shows it), to the login's **Valid OAuth Redirect URIs**. It is the one address for
+   every application of the instance, the portal included.
+3. **Advanced Access** for the five permissions (step 5), and the app in *Live* mode with a privacy
+   policy and data deletion instructions. Until then, only people with a role on the app (admins,
+   developers, testers) can connect: enough to try it with your own business.
+
+The server runs the login (Feldspar's consent flow for modules): it sends the person to Meta, takes
+Meta's answer at its callback, exchanges the code with the app secret and writes the token into the
+connection. The module never sees the code, and the portal never sees the token. See
+[The client's people and the portal](#the-clients-people-and-the-portal) for the portal's side. It
+needs Feldspar 0.1.10 or later (a login with no `scope`).
 
 ## How the work goes
 
@@ -227,10 +256,19 @@ service checks each enabled connection again and writes what it finds on the row
 | `lists_refused` | Meta would not give one of the lists (a missing permission, a business that removed access) |
 | `account_status` | an ad account is not active: disabled (with Meta's reason), or unsettled or in its grace period, which means a payment failed |
 | `unreachable` | an account, page, Instagram account or dataset the connection reached before and no longer does |
+| `asset_conflict` | a client's own connection reaches an account or page that belongs to another client: it stays with that client, and this alert, for the agency only, names both |
+| `disconnected` | a client's person disconnected their business in the portal (`meta_ads_disconnect`) |
 
 Something counts as no longer reached only when every list it could have been in was read: a list
 Meta refused leaves its rows as they were. A row another connection still reaches keeps that
-connection. An alert is raised once while it is open and ends by itself (`resolved_at`) when the
+connection, unless that connection is disabled or has no token.
+
+**A client's own connection** (made in the portal, with the client in `ma_connections.client`, and
+`login` *pending*, *connected* or *disconnected*) gives what it finds to its client at once, new or
+already found without a client, because the client's person chose them in Meta's dialog; it never
+takes one that belongs to another client (`asset_conflict`). It is also the connection its client's
+rows are read and changed through, in place of the agency's, for as long as it is enabled; when it is
+disconnected, the agency's connection takes them back at its next check, if it reaches them. An alert is raised once while it is open and ends by itself (`resolved_at`) when the
 problem goes. A dismissed alert stays dismissed while the problem lasts; if the problem comes back
 after it ended, it is raised again. Meta being unreachable or
 asking to wait is not a problem of the token: the connection says *could not check it* and is tried
@@ -738,7 +776,7 @@ staff gets *read* and *draft*; the admin console's agent may also get *manage*.
 
 **Who sees what.** A client's people are users of the instance with a role below admin (make a
 role such as `client` for them), each named for one client in **`ma_client_users`**, with *May
-approve* or not; add them on the client's page by email. Read rules on the tables about a client's
+approve* and *May connect* or not; add them on the client's page by email. Read rules on the tables about a client's
 ads let them read their own client's rows, and only those:
 
 | table | rule |
@@ -780,6 +818,30 @@ read rows through the scaffold's generated hooks, as the signed-in person, so wh
 the rules grant. The project is yours from then on, and the application's builder agent can change
 it. Writing again does not overwrite a file you changed (it is named, and kept) unless you tick
 *Write over files I changed*.
+
+**Connecting from the portal.** The portal's *Meta* page (`/meta`) lists the client's own
+connections, with what each reaches and its problem, and has *Connect with Meta* for a person with
+*May connect*. It runs three actions of the module, through triggers of the application:
+
+| action | what it does |
+|---|---|
+| `meta_ads_connections` | the client's own connections (not the agency's), each with its state, its problem and what it reaches, and whether the person may connect (`{ "client" }`). Never a token. Any of the client's people |
+| `meta_ads_connect` | begins connecting the client's business, or one of its connections again (`{ "client", "connection", "return_to" }`): writes a *pending* connection for the client and answers `{ "url" }`, where the page sends the browser. Back from Meta, at `return_to` (with `oauth_error=…` when it failed), the token is in the connection, which is turned on, and within seconds the service **health** has checked it and given what it reaches to the client |
+| `meta_ads_disconnect` | forgets a client connection's token and turns it off, with a `disconnected` alert (`{ "connection" }`). The client also removes the agency's app in their Business settings to end it at Meta |
+
+Connect and disconnect are for the client's people with *May connect*; an admin may do either for
+any client. Each action checks the person against `ma_client_users` itself, so the portal reads
+nothing of `ma_connections`, which stays the admins'. A connection whose person never came back
+from Meta is no longer shown after ten minutes, and removed by the service after an hour.
+
+To switch it on: set the login up in Meta and the module's settings ([Clients who connect their own
+business](#clients-who-connect-their-own-business)); make a trigger for each of the three actions
+(**Triggers → New**, event *None*, minimum role your clients' people have, named like the action);
+give them to the portal's application (its settings → Triggers), so its client has
+`api.runMetaAdsConnections`, `api.runMetaAdsConnect` and `api.runMetaAdsDisconnect`; write the portal
+again (a portal whose `src/routes.tsx` you changed keeps it: add the route to
+`src/portal/Meta.tsx` yourself); and tick *May connect* for the people who may. Without the
+triggers, the page says so rather than failing the build.
 
 
 ## Rate limits
@@ -893,6 +955,9 @@ refusal are. `test/portal.test.mjs` checks that each read rule reaches the clien
 table's own keys and that nothing else is readable, and the launches service's taking of the
 portal's comments and approvals. That a rule grants a client's people their client's rows and
 nobody else's is the formula language's, tested in Feldspar with rules of the same shape.
+`test/connect.test.mjs` tests connecting from the portal: who may, what the server's consent flow is
+asked for, what the portal is shown, disconnecting, and discovery giving a client's connection's
+finds to the client; the token is written into the row as the server writes it.
 `test/screens.test.mjs` calls the screen's routes as an admin and as others, and writes the portal
 into a fake application. `test/docs.test.mjs` checks that this README names every table, service,
 setting, action, alert kind and agent tool the module has, and that this README and the tutorial
@@ -912,4 +977,8 @@ something) after a change to the Graph API version or to the code that calls the
   recorded, and that a campaign just made is found by name (`CONTAIN`) with its `created_time`;
 - that the server's `send_email` renders `{{ payload.… }}` from a run by name;
 - how the screen and the portal look in a browser, and whether v27.0's *product showcase* shows on
-  a launch's ads.
+  a launch's ads;
+- connecting from the portal with a real Facebook Login for Business configuration: that Meta's
+  dialog takes `config_id` with no `scope`, that it accepts the server's PKCE and its form-encoded
+  `POST` of the code, and what type `debug_token` gives the business integration system user's
+  token (the module accepts only `SYSTEM_USER` and `USER`).

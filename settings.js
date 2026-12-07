@@ -19,6 +19,7 @@ const DEFAULTS = Object.freeze({
   api_version: API_VERSION,
   app_id: "",
   app_secret: "",
+  login_config_id: "",
   appsecret_proof: true,
   backfill_months: 37,
   results_table: "mk_results",
@@ -47,6 +48,14 @@ const SETTINGS_FIELDS = [
     type: "String",
     fieldview: "password",
     sublabel: "Kept secret. Used to sign each call (appsecret_proof) and to exchange user tokens",
+  },
+  {
+    name: "login_config_id",
+    label: "Facebook Login for Business configuration",
+    type: "String",
+    sublabel:
+      "The configuration id of the app's Facebook Login for Business, with a system user access token and the five permissions, so a client's people " +
+      "connect their own business from the portal. Its redirect address is this instance's OAuth callback. Empty: clients cannot connect themselves",
   },
   {
     name: "appsecret_proof",
@@ -170,12 +179,15 @@ function settingsOf(configuration) {
   }
   const app_id = text(c.app_id);
   if (app_id && !/^\d{1,20}$/.test(app_id)) throw new Error("the setting app_id must be the app's number");
+  const login_config_id = text(c.login_config_id);
+  if (login_config_id && !/^\d{1,20}$/.test(login_config_id)) throw new Error("the setting login_config_id must be the configuration's number");
   return {
     graph_base_url: baseUrl("graph_base_url", pick("graph_base_url")),
     video_base_url: baseUrl("video_base_url", pick("video_base_url")),
     api_version,
     app_id,
     app_secret: typeof c.app_secret === "string" ? c.app_secret : "",
+    login_config_id,
     appsecret_proof: c.appsecret_proof === undefined || c.appsecret_proof === null ? DEFAULTS.appsecret_proof : !!c.appsecret_proof && c.appsecret_proof !== "false",
     backfill_months: months(c.backfill_months),
     results_table: pick("results_table"),

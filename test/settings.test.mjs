@@ -25,14 +25,14 @@ test("the manifest names the package, and asks only for Meta's hosts and to buil
 
 test("the plugin declares its settings, its reads, its tables, its services, its actions, its agent skills and its screen", () => {
   assert.deepEqual(Object.keys(plugin).sort(), ["actions", "admin_screens", "agent_skills", "configuration_workflow", "csp", "onLoad", "reads", "routes", "sc_plugin_api_version", "services", "tables"]);
-  assert.deepEqual(Object.keys(plugin.actions({})), ["meta_ads_approve", "meta_ads_turn_on", "meta_ads_pause", "meta_ads_resume", "meta_ads_set_budget", "meta_ads_set_end"]);
+  assert.deepEqual(Object.keys(plugin.actions({})), ["meta_ads_approve", "meta_ads_turn_on", "meta_ads_connections", "meta_ads_connect", "meta_ads_disconnect", "meta_ads_pause", "meta_ads_resume", "meta_ads_set_budget", "meta_ads_set_end"]);
   assert.deepEqual(Object.keys(plugin.services), ["health", "sync", "media", "launches", "guidance"]);
   for (const service of Object.values(plugin.services)) assert.equal(typeof service.start, "function");
   const [step] = plugin.configuration_workflow().steps;
   const fields = Object.fromEntries(step.form.fields.map((f) => [f.name, f]));
   assert.deepEqual(Object.keys(fields).sort(), [
     "alert_email", "alert_trigger", "api_version", "app_id", "app_secret", "appsecret_proof", "backfill_months", "briefs_table",
-    "graph_base_url", "properties_table", "results_table", "video_base_url",
+    "graph_base_url", "login_config_id", "properties_table", "results_table", "video_base_url",
   ]);
   // The secret is a password field, which the server keeps secret.
   assert.equal(fields.app_secret.fieldview, "password");

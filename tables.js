@@ -214,6 +214,8 @@ const tables = [
       { name: "client", references: "ma_clients", required: true, label: "Client" },
       text("email", "Email", "The user's, as the change log names an approval"),
       { name: "may_approve", type: "bool", required: true, default: false, label: "May approve", description: "Approves the client's launches in the portal" },
+      // Added after the first release: empty on rows made before, which counts as no.
+      { name: "may_connect", type: "bool", default: false, label: "May connect", description: "Connects the client's own Meta business from the portal, and disconnects it" },
       text("notes", "Notes"),
     ],
     unique: [["member", "client"]],
@@ -226,10 +228,11 @@ const tables = [
     label: "Meta connections",
     description:
       "One Meta access token each. Best is a system user token of the agency's business (Business settings, then System users), " +
-      "which does not end; a person's token ends after 60 days. Add one, and the module lists what it reaches.",
+      "which does not end; a person's token ends after 60 days. Add one, and the module lists what it reaches. " +
+      "A connection with a client was made by the client's person from the portal (Connect with Meta): its token is their business's, and what it reaches is the client's.",
     fields: [
       { name: "name", type: "text", required: true, unique: true, label: "Name" },
-      { name: "token", secret: true, label: "Access token", description: "Kept secret. A system user token of the agency's business" },
+      { name: "token", secret: true, label: "Access token", description: "Kept secret. A system user token of the agency's business, or of the client's for a connection made from the portal" },
       { name: "enabled", type: "bool", required: true, default: true, label: "Enabled" },
       { name: "discover", type: "bool", required: true, default: true, label: "Look again", description: "Tick to list the accounts and pages it reaches now, not at the next daily check" },
       text("kind", "Kind", "system user or user, as Meta says"),
@@ -241,7 +244,14 @@ const tables = [
       time("checked_at", "Last checked"),
       time("discovered_at", "Last listed", "When its ad accounts and pages were last listed"),
       text("problem", "Problem", "What is wrong with it, or what it cannot do"),
+      // Connecting from the portal (connect.js): empty for the agency's own connections.
+      { name: "client", references: "ma_clients", label: "Client", description: "For a connection the client's person made from the portal: whose business it is. What it reaches is given to this client" },
+      text("login", "Connected from the portal", "pending while the person is at Meta, then connected, or disconnected; empty for a token pasted in"),
+      { name: "connected_by", references: "users", label: "Connected by" },
+      text("connected_by_email", "Connected by (email)"),
+      time("started_at", "Connecting since", "When the person last went to Meta to connect it"),
     ],
+    indexes: [["client"]],
     ...ADMIN,
   },
   {

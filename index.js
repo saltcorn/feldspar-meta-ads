@@ -15,6 +15,8 @@
 //   change log.
 // - `connections.js`: the service `health` (MA2): each connection's token checked and renewed, and
 //   the ad accounts, pages, Instagram accounts and datasets it reaches listed, daily.
+// - `connect.js`: a client's people connecting their own Meta business from the portal (Facebook
+//   Login for Business, through the server's consent flow), and disconnecting it.
 // - `alerts.js`: raising and ending alerts.
 // - `sync.js`: the service `sync` (MA3): the campaigns, ad sets, ads and creatives of every ad
 //   account with a client, mirrored in tables, with what Meta no longer has marked so.

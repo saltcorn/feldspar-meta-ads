@@ -8,7 +8,8 @@
 // here are where it starts: spend and results by week and month (`ma_periods`), the ads running
 // with their text and Meta's preview (`ma_ads`, `ma_creatives`), the launches waiting for the
 // client with Approve and Comment (`ma_launches`, `ma_launch_ads`, `ma_launch_reviews`), and the
-// landing pages (`ma_landing_pages`). From then on the project is the agency's, and its builder
+// landing pages (`ma_landing_pages`), and Connect with Meta (`/meta`, through the actions of
+// `connect.js`, which the application runs through triggers, `PORTAL_TRIGGERS`). From then on the project is the agency's, and its builder
 // agent changes it.
 //
 // Writing again does not write over a file the agency changed: what the module last wrote is kept
@@ -25,6 +26,10 @@ const crypto = require("node:crypto");
 
 /** The tables the portal reads, which its application must be given; it creates in the last. */
 const PORTAL_TABLES = ["ma_clients", "ma_client_users", "ma_periods", "ma_ads", "ma_creatives", "ma_launches", "ma_launch_ads", "ma_landing_pages", "ma_launch_reviews"];
+
+/** The module's actions the portal runs (Connect with Meta), through the application's triggers of
+ * the same names, which the admin makes and gives the application. */
+const PORTAL_TRIGGERS = ["meta_ads_connections", "meta_ads_connect", "meta_ads_disconnect"];
 
 /** The content-security suggestion the portal's previews need (`index.js`'s `csp`): an application
  * stores it as `<package name>:<name>`, so it changes with the package's name (a test checks). */
@@ -369,6 +374,194 @@ export default function LandingPages() {
 
 /** The portal's routes, in place of the scaffold's list of one page per table. The sign-in routes are
  * the scaffold's own. */
+const META_TSX = `// Connecting the client's own Meta business (written by the Meta ads module; yours to change).
+//
+// Connect with Meta runs the module's action meta_ads_connect, which answers an address; the
+// browser goes there, the person picks their business and its ad accounts and pages in Meta's
+// dialog, and comes back here (with ?oauth_error=… when it failed). What Meta gives is kept by the
+// agency's server, never by this page. The module's health service then lists what the connection
+// reaches and gives it to the client, which takes a few seconds.
+//
+// The three actions are run through the application's triggers meta_ads_connections,
+// meta_ads_connect and meta_ads_disconnect, which the agency gives the application; without them
+// the page says so instead of failing the build.
+
+import { useCallback, useEffect, useState } from "react";
+import { api, useMaClients } from "../feldspar/hooks";
+import { Loading, day, rowsOf, str, type Row } from "./data";
+
+type Run = (payload: Record<string, unknown>) => Promise<unknown>;
+
+const METHODS = { list: "runMetaAdsConnections", connect: "runMetaAdsConnect", disconnect: "runMetaAdsDisconnect" } as const;
+
+/** One of the module's actions, through the application's trigger of the same name. */
+function run(name: keyof typeof METHODS): Run {
+  const fn = (api as unknown as Record<string, unknown>)[METHODS[name]];
+  if (typeof fn !== "function") {
+    throw new Error("Connecting with Meta is not set up for this portal yet: the agency gives it the triggers meta_ads_connections, meta_ads_connect and meta_ads_disconnect.");
+  }
+  return (payload) => (fn as Run).call(api, payload);
+}
+
+const said = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+const listOf = (v: unknown): Row[] => (Array.isArray(v) ? (v as Row[]) : []);
+
+/** How long the page looks again for what the health service found. */
+const WATCH_MS = 2 * 60 * 1000;
+
+const STATES: Record<string, string> = { connecting: "waiting for Meta", connected: "connected", disconnected: "disconnected" };
+
+export default function Meta() {
+  const clients = useMaClients();
+  const all = rowsOf(clients.data);
+  const [picked, setPicked] = useState("");
+  const client = picked || str(all[0], "id");
+  const [state, setState] = useState<Row | null>(null);
+  const [error, setError] = useState(() => new URLSearchParams(window.location.search).get("oauth_error") || "");
+  const [busy, setBusy] = useState(false);
+  const [since] = useState(() => Date.now());
+
+  // Meta's answer is shown once, not kept in the address.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).has("oauth_error")) window.history.replaceState(null, "", window.location.pathname);
+  }, []);
+
+  const load = useCallback(async () => {
+    if (!client) return;
+    try {
+      setState((await run("list")({ client: Number(client) })) as Row);
+    } catch (e) {
+      setError(said(e));
+    }
+  }, [client]);
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const connections = listOf(state ? state["connections"] : null);
+  // A connection Meta has answered for, not yet checked; or a person still at Meta.
+  const waiting = connections.some((c) => str(c, "state") === "connecting" || (str(c, "state") === "connected" && !str(c, "checked_at")));
+  useEffect(() => {
+    if (!waiting || Date.now() - since > WATCH_MS) return;
+    const timer = setInterval(() => void load(), 3000);
+    return () => clearInterval(timer);
+  }, [waiting, load, since]);
+
+  const connect = async (connection?: unknown) => {
+    setBusy(true);
+    setError("");
+    try {
+      const payload: Record<string, unknown> = { client: Number(client), return_to: window.location.pathname };
+      if (connection !== undefined) payload["connection"] = connection;
+      const answer = (await run("connect")(payload)) as { url: string };
+      window.location.assign(answer.url);
+    } catch (e) {
+      setError(said(e));
+      setBusy(false);
+    }
+  };
+
+  const disconnect = async (connection: unknown) => {
+    if (!window.confirm("Disconnect? The agency no longer reads or changes your ads through this connection. Also remove the agency's app in your Meta Business settings to end it at Meta.")) return;
+    setBusy(true);
+    setError("");
+    try {
+      await run("disconnect")({ connection });
+      await load();
+    } catch (e) {
+      setError(said(e));
+    }
+    setBusy(false);
+  };
+
+  const mayConnect = state ? state["may_connect"] === true : false;
+  return (
+    <section>
+      <h1>Meta</h1>
+      <Loading error={clients.error} loading={clients.loading && !clients.data} />
+      {all.length > 1 ? (
+        <p>
+          <select value={client} onChange={(e) => setPicked(e.target.value)}>
+            {all.map((c) => (
+              <option key={str(c, "id")} value={str(c, "id")}>
+                {str(c, "name")}
+              </option>
+            ))}
+          </select>
+        </p>
+      ) : null}
+      <p>
+        Connect your own Meta business, and choose the ad accounts and pages the agency may work with. Meta keeps the connection in your business,
+        where you can see it and end it.
+      </p>
+      {error ? <p className="sc-error">{error}</p> : null}
+      {mayConnect ? (
+        <p>
+          <button type="button" disabled={busy || !client} onClick={() => void connect()}>
+            Connect with Meta
+          </button>
+        </p>
+      ) : state ? (
+        <p>Ask the agency to let you connect your Meta business.</p>
+      ) : null}
+      {state && !connections.length ? <p>Nothing is connected yet.</p> : null}
+      {connections.map((c) => {
+        const accounts = listOf(c["accounts"]);
+        const assets = listOf(c["assets"]);
+        return (
+          <article className="card" key={str(c, "id")}>
+            <h2>{str(c, "meta_user_name") || str(c, "name")}</h2>
+            <p>
+              {STATES[str(c, "state")] || str(c, "state")}
+              {str(c, "connected_by_email") ? ", by " + str(c, "connected_by_email") : ""}
+              {str(c, "checked_at") ? ", checked " + day(str(c, "checked_at")) : ""}
+            </p>
+            {str(c, "problem") ? <p className="sc-error">{str(c, "problem")}</p> : null}
+            {accounts.length ? (
+              <>
+                <h3>Ad accounts</h3>
+                <ul>
+                  {accounts.map((a) => (
+                    <li key={str(a, "meta_id")}>
+                      {str(a, "name") || str(a, "meta_id")} {str(a, "status") ? "(" + str(a, "status") + ")" : ""}
+                      {str(a, "problem") ? <span className="sc-error"> {str(a, "problem")}</span> : null}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : null}
+            {assets.length ? (
+              <>
+                <h3>Pages, Instagram accounts and datasets</h3>
+                <ul>
+                  {assets.map((a) => (
+                    <li key={str(a, "kind") + str(a, "meta_id")}>
+                      {str(a, "name") || str(a, "meta_id")} ({str(a, "kind")})
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : null}
+            {mayConnect ? (
+              <p>
+                <button type="button" disabled={busy} onClick={() => void connect(c["id"])}>
+                  Connect again
+                </button>{" "}
+                {str(c, "state") === "connected" ? (
+                  <button type="button" disabled={busy} onClick={() => void disconnect(c["id"])}>
+                    Disconnect
+                  </button>
+                ) : null}
+              </p>
+            ) : null}
+          </article>
+        );
+      })}
+    </section>
+  );
+}
+`;
+
 const ROUTES_TSX = `// The client portal's routes (written by the Meta ads module; yours to change).
 import type { ReactNode } from "react";
 import Login from "./Login";
@@ -378,6 +571,7 @@ import Results from "./portal/Results";
 import Ads from "./portal/Ads";
 import Launches from "./portal/Launches";
 import LandingPages from "./portal/LandingPages";
+import Meta from "./portal/Meta";
 import "./portal/portal.css";
 
 export type AppRoute = {
@@ -395,6 +589,7 @@ export const routes: AppRoute[] = [
   { path: "/ads", label: () => "Running ads", element: <Ads /> },
   { path: "/launches", label: () => "Launches", element: <Launches /> },
   { path: "/landing-pages", label: () => "Landing pages", element: <LandingPages /> },
+  { path: "/meta", label: () => "Meta", element: <Meta /> },
   { path: "/login", label: null, element: <Login />, public: true },
   { path: "/set-password", label: null, element: <SetPassword />, public: true },
   { path: "/security", label: null, element: <Security /> },
@@ -426,6 +621,7 @@ const PORTAL_FILES = {
   "src/portal/Ads.tsx": ADS_TSX,
   "src/portal/Launches.tsx": LAUNCHES_TSX,
   "src/portal/LandingPages.tsx": LANDING_TSX,
+  "src/portal/Meta.tsx": META_TSX,
   "src/portal/portal.css": PORTAL_CSS,
 };
 
@@ -442,6 +638,7 @@ async function status(apps) {
   return {
     apps: (all || []).filter(isReact).map((a) => ({ id: a.id, name: a.name, subdomain: a.subdomain })),
     tables: PORTAL_TABLES,
+    triggers: PORTAL_TRIGGERS,
     csp: CSP_KEY,
     files: Object.keys(PORTAL_FILES),
   };
@@ -487,4 +684,4 @@ async function write(apps, body) {
   return { app: { id: app.id, name: app.name }, written, kept, build };
 }
 
-module.exports = { PORTAL_TABLES, PORTAL_FILES, CSP_KEY, WRITTEN, status, write };
+module.exports = { PORTAL_TABLES, PORTAL_TRIGGERS, PORTAL_FILES, CSP_KEY, WRITTEN, status, write };

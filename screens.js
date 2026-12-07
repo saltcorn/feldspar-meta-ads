@@ -192,7 +192,7 @@ async function addPerson(db, clientId, body) {
   // The users table's column is `role`; v1's name, `role_id`, is the route caller's.
   if (Number(user.role ?? user.role_id) === ADMIN_ROLE) throw new Refused(`${email} is an admin, who reads everything already: a client's people are users below admin`);
   const known = await db.ma_client_users.where({ member: user.id, client: client.id }).first();
-  const values = { email: user.email, may_approve: body.may_approve === true, notes: has(body.notes) ? String(body.notes) : null };
+  const values = { email: user.email, may_approve: body.may_approve === true, may_connect: body.may_connect === true, notes: has(body.notes) ? String(body.notes) : null };
   if (known) {
     await db.ma_client_users.where({ id: known.id }).update(values);
     return { person: await db.ma_client_users.where({ id: known.id }).first() };
@@ -207,8 +207,9 @@ async function changePerson(db, id, body) {
     await db.ma_client_users.where({ id: person.id }).delete();
     return { removed: person.id };
   }
-  const values = only(body, ["may_approve", "notes"]);
+  const values = only(body, ["may_approve", "may_connect", "notes"]);
   if ("may_approve" in values) values.may_approve = values.may_approve === true;
+  if ("may_connect" in values) values.may_connect = values.may_connect === true;
   await db.ma_client_users.where({ id: person.id }).update(values);
   return { person: await db.ma_client_users.where({ id: person.id }).first() };
 }
